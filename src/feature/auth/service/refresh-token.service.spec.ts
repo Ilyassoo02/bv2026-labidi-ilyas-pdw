@@ -1,5 +1,5 @@
-
 import type { Request } from 'express';
+import type { EntityManager } from 'typeorm';
 
 import { RefreshTokenService } from './refresh-token.service';
 import { AuthRefreshTokenEntity } from '../entities/auth-refresh-token.entity';
@@ -10,69 +10,111 @@ describe('RefreshTokenService', () => {
 
   const oldRefreshToken = 'r'.repeat(48);
 
+  // Je prépare le repository des refresh tokens.
   const tokenRepository = {
-    findOneBy: jest.fn(),
-    findOne: jest.fn(),
-    create: jest.fn(),
-    save: jest.fn(),
+    findOneBy: jest.fn((): Promise<unknown> => Promise.resolve(null)),
+
+    findOne: jest.fn((): Promise<unknown> => Promise.resolve(null)),
+
+    create: jest.fn(
+      (data: Record<string, unknown>): Record<string, unknown> => data,
+    ),
+
+    save: jest.fn(
+      (data: Record<string, unknown>): Promise<Record<string, unknown>> =>
+        Promise.resolve(data),
+    ),
   };
 
+  // Je prépare le repository des sessions.
   const sessionRepository = {
-    findOne: jest.fn(),
-    save: jest.fn(),
+    findOne: jest.fn((): Promise<unknown> => Promise.resolve(null)),
+
+    save: jest.fn((data: unknown): Promise<unknown> => Promise.resolve(data)),
   };
 
+  // Je prépare le gestionnaire des repositories.
   const manager = {
-    getRepository: jest.fn(),
+    getRepository: jest.fn((entity: unknown): unknown => {
+      void entity;
+      return undefined;
+    }),
   };
 
+  // Je simule les transactions de la base de données.
   const dataSource = {
-    transaction: jest.fn(),
+    transaction: jest.fn(
+      (
+        callback: (transactionManager: EntityManager) => Promise<unknown>,
+      ): Promise<unknown> => callback(manager as unknown as EntityManager),
+    ),
   };
 
+  // Je simule le service des jetons.
   const tokenCrypto = {
-    fingerprint: jest.fn(),
-    createOpaqueToken: jest.fn(),
+    fingerprint: jest.fn((value: string): string => `hash-${value}`),
+
+    createOpaqueToken: jest.fn((): string => 'nouveau-refresh-token-test'),
   };
 
+  // Je simule la vérification CSRF.
   const csrfService = {
-    assertValid: jest.fn(),
+    assertValid: jest.fn((): void => undefined),
   };
 
+  // Je simule la révocation des sessions.
   const sessions = {
-    revoke: jest.fn(),
+    revoke: jest.fn((): Promise<void> => Promise.resolve()),
   };
 
+  // Je simule la configuration de l'application.
   const envService = {
-    get: jest.fn(),
+    get: jest.fn((key: string): number | string => {
+      if (key === 'AUTH_REFRESH_TOKEN_TTL_SECONDS') {
+        return 604800;
+      }
+
+      return '';
+    }),
   };
 
+  // Je définis le nom du cookie refresh.
   const cookies = {
     names: {
       refresh: 'hoos-refresh',
     },
   };
 
+  // Je simule le service des comptes.
   const accountService = {
-    findByIdInTransaction: jest.fn(),
-    canAuthenticate: jest.fn(),
+    findByIdInTransaction: jest.fn((): Promise<unknown> =>
+      Promise.resolve(null),
+    ),
+
+    canAuthenticate: jest.fn((): boolean => true),
   };
+
+  // Je prépare une fonction qui simule l'en-tête CSRF.
+  const headerMock = jest.fn((): string | undefined => 'csrf-test');
 
   let request: Request;
 
   beforeEach(() => {
+    // Je réinitialise les fonctions simulées avant chaque test.
     jest.resetAllMocks();
 
     // Je prépare une requête avec un refresh token.
+    headerMock.mockReturnValue('csrf-test');
+
     request = {
       cookies: {
         'hoos-refresh': oldRefreshToken,
       },
-      header: jest.fn().mockReturnValue('csrf-test'),
+      header: headerMock,
     } as unknown as Request;
 
     // Je prépare une transaction fictive.
-    manager.getRepository.mockImplementation((entity) => {
+    manager.getRepository.mockImplementation((entity: unknown): unknown => {
       if (entity === AuthRefreshTokenEntity) {
         return tokenRepository;
       }
@@ -85,16 +127,17 @@ describe('RefreshTokenService', () => {
     });
 
     dataSource.transaction.mockImplementation(
-      async (callback) => callback(manager),
+      (
+        callback: (transactionManager: EntityManager) => Promise<unknown>,
+      ): Promise<unknown> => callback(manager as unknown as EntityManager),
     );
 
+    // Je prépare le calcul des empreintes de jetons.
     tokenCrypto.fingerprint.mockImplementation(
-      (value: string) => `hash-${value}`,
+      (value: string): string => `hash-${value}`,
     );
 
-    tokenCrypto.createOpaqueToken.mockReturnValue(
-      'nouveau-refresh-token-test',
-    );
+    tokenCrypto.createOpaqueToken.mockReturnValue('nouveau-refresh-token-test');
 
     // Je prépare un ancien jeton encore valide.
     tokenRepository.findOneBy.mockResolvedValue({
@@ -120,21 +163,26 @@ describe('RefreshTokenService', () => {
       expiresAt: new Date(Date.now() + 3600000),
     });
 
+    // Je simule la création d'un nouveau refresh token.
     tokenRepository.create.mockImplementation(
-      (data) => data,
+      (data: Record<string, unknown>): Record<string, unknown> => data,
     );
 
+    // Je simule l'enregistrement du nouveau jeton.
     tokenRepository.save.mockImplementation(
-      async (data) => ({
-        id: data.id ?? 'token-2',
-        ...data,
-      }),
+      (data: Record<string, unknown>): Promise<Record<string, unknown>> =>
+        Promise.resolve({
+          ...data,
+          id: typeof data.id === 'string' ? data.id : 'token-2',
+        }),
     );
 
+    // Je simule l'enregistrement de la session.
     sessionRepository.save.mockImplementation(
-      async (data) => data,
+      (data: unknown): Promise<unknown> => Promise.resolve(data),
     );
 
+    // Je prépare un compte actif.
     accountService.findByIdInTransaction.mockResolvedValue({
       id: 'compte-1',
       status: 'ACTIVE',
@@ -142,7 +190,8 @@ describe('RefreshTokenService', () => {
 
     accountService.canAuthenticate.mockReturnValue(true);
 
-    envService.get.mockImplementation((key: string) => {
+    // Je configure la durée du refresh token.
+    envService.get.mockImplementation((key: string): number | string => {
       if (key === 'AUTH_REFRESH_TOKEN_TTL_SECONDS') {
         return 604800;
       }
@@ -150,9 +199,10 @@ describe('RefreshTokenService', () => {
       return '';
     });
 
+    // Je prépare la révocation des sessions.
     sessions.revoke.mockResolvedValue(undefined);
 
-    // Je crée le service avec des dépendances fictives.
+    // Je crée le service avec les dépendances fictives.
     service = new RefreshTokenService(
       dataSource as never,
       tokenCrypto as never,
@@ -168,20 +218,16 @@ describe('RefreshTokenService', () => {
   it('refuse un refresh token absent', async () => {
     request.cookies = {};
 
-    await expect(
-      service.rotate(request),
-    ).rejects.toThrow();
+    await expect(service.rotate(request)).rejects.toThrow();
 
     expect(dataSource.transaction).not.toHaveBeenCalled();
   });
 
   // Test 2 : je refuse une requête sans protection CSRF.
   it('refuse une requête sans CSRF', async () => {
-    (request.header as jest.Mock).mockReturnValue(undefined);
+    headerMock.mockReturnValue(undefined);
 
-    await expect(
-      service.rotate(request),
-    ).rejects.toThrow();
+    await expect(service.rotate(request)).rejects.toThrow();
 
     expect(dataSource.transaction).not.toHaveBeenCalled();
   });
@@ -190,9 +236,7 @@ describe('RefreshTokenService', () => {
   it('refuse un refresh token inconnu', async () => {
     tokenRepository.findOneBy.mockResolvedValue(null);
 
-    await expect(
-      service.rotate(request),
-    ).rejects.toThrow();
+    await expect(service.rotate(request)).rejects.toThrow();
 
     expect(tokenRepository.save).not.toHaveBeenCalled();
   });
@@ -201,16 +245,18 @@ describe('RefreshTokenService', () => {
   it('renouvelle un refresh token valide', async () => {
     const result = await service.rotate(request);
 
+    // Je vérifie les informations de la session renouvelée.
     expect(result.accountId).toBe('compte-1');
     expect(result.sessionId).toBe('session-1');
     expect(result.accessVersion).toBe(2);
 
-    expect(result.refreshToken).toBe(
-      'nouveau-refresh-token-test',
-    );
+    // Je vérifie que le nouveau refresh token est retourné.
+    expect(result.refreshToken).toBe('nouveau-refresh-token-test');
 
+    // Je vérifie que la protection CSRF est contrôlée.
     expect(csrfService.assertValid).toHaveBeenCalled();
 
+    // Je vérifie la création du nouveau jeton.
     expect(tokenRepository.create).toHaveBeenCalledWith(
       expect.objectContaining({
         sessionId: 'session-1',
@@ -219,7 +265,10 @@ describe('RefreshTokenService', () => {
       }),
     );
 
+    // Je vérifie l'enregistrement des jetons.
     expect(tokenRepository.save).toHaveBeenCalledTimes(2);
+
+    // Je vérifie la mise à jour de la session.
     expect(sessionRepository.save).toHaveBeenCalled();
   });
 
@@ -232,10 +281,9 @@ describe('RefreshTokenService', () => {
       expiresAt: new Date(Date.now() - 60000),
     });
 
-    await expect(
-      service.rotate(request),
-    ).rejects.toThrow();
+    await expect(service.rotate(request)).rejects.toThrow();
 
+    // Je vérifie qu'aucun nouveau jeton n'est enregistré.
     expect(tokenRepository.save).not.toHaveBeenCalled();
   });
 
@@ -250,16 +298,17 @@ describe('RefreshTokenService', () => {
       expiresAt: new Date(Date.now() + 600000),
     });
 
-    await expect(
-      service.rotate(request),
-    ).rejects.toThrow();
+    // Je vérifie que le jeton réutilisé est refusé.
+    await expect(service.rotate(request)).rejects.toThrow();
 
+    // Je vérifie que la session est révoquée.
     expect(sessions.revoke).toHaveBeenCalledWith(
       manager,
       'session-1',
       'refresh-reuse',
     );
 
+    // Je vérifie qu'aucun nouveau jeton n'est créé.
     expect(tokenRepository.create).not.toHaveBeenCalled();
   });
 });

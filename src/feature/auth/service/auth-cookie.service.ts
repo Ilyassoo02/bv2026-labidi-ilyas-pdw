@@ -1,4 +1,3 @@
-
 import { Injectable } from '@nestjs/common';
 import type { CookieOptions, Response } from 'express';
 
@@ -39,11 +38,7 @@ export class AuthCookieService {
   }
 
   // Je crée le cookie contenant le refresh token.
-  setRefreshCookie(
-    response: Response,
-    token: string,
-    expiresAt: Date,
-  ): void {
+  setRefreshCookie(response: Response, token: string, expiresAt: Date): void {
     response.cookie(this.names.refresh, token, {
       ...this.baseOptions(true),
       expires: expiresAt,
@@ -51,11 +46,7 @@ export class AuthCookieService {
   }
 
   // Je crée le cookie CSRF, accessible au JavaScript du client.
-  setCsrfCookie(
-    response: Response,
-    token: string,
-    expiresAt: Date,
-  ): void {
+  setCsrfCookie(response: Response, token: string, expiresAt: Date): void {
     response.cookie(this.names.csrf, token, {
       ...this.baseOptions(false),
       expires: expiresAt,
@@ -65,10 +56,7 @@ export class AuthCookieService {
   // Je supprime les cookies lors de la déconnexion.
   clearAuthCookies(response: Response): void {
     for (const name of Object.values(this.names)) {
-      response.clearCookie(
-        name,
-        this.baseOptions(name !== this.names.csrf),
-      );
+      response.clearCookie(name, this.baseOptions(name !== this.names.csrf));
     }
   }
 

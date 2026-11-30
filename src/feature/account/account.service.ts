@@ -1,4 +1,3 @@
-
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
@@ -23,9 +22,7 @@ export class AccountService {
   }
 
   // Je crée un compte à l'intérieur d'une transaction.
-  async createInTransaction(
-    manager: EntityManager,
-  ): Promise<AccountEntity> {
+  async createInTransaction(manager: EntityManager): Promise<AccountEntity> {
     const repository = manager.getRepository(AccountEntity);
 
     const account = repository.create();

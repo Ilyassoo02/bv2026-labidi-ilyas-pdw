@@ -1,4 +1,3 @@
-
 import { Injectable } from '@nestjs/common';
 import {
   createHmac,
@@ -46,20 +45,15 @@ export class TokenCryptoService {
 
     // Je vérifie les clés avant de les utiliser.
     this.validatePublicKeys(material.publicKeys);
-    this.validateKeyMaterial(
-      material.privateKeyPem,
-      material.publicKeys,
-    );
+    this.validateKeyMaterial(material.privateKeyPem, material.publicKeys);
 
     this.privateKeyPem = material.privateKeyPem;
 
     this.publicKeys = new Map(
-      Object.entries(material.publicKeys).map(
-        ([kid, encodedKey]) => [
-          kid,
-          Buffer.from(encodedKey, 'base64').toString('utf8'),
-        ],
-      ),
+      Object.entries(material.publicKeys).map(([kid, encodedKey]) => [
+        kid,
+        Buffer.from(encodedKey, 'base64').toString('utf8'),
+      ]),
     );
   }
 
@@ -94,10 +88,7 @@ export class TokenCryptoService {
   // Je vérifie la signature et le contenu d'un access token.
   verifyAccessToken(token: string): AccessTokenClaims {
     // Je refuse les tokens trop longs ou mal formés.
-    if (
-      token.length > 4096 ||
-      token.split('.').length !== 3
-    ) {
+    if (token.length > 4096 || token.split('.').length !== 3) {
       throw new AuthSecurityException();
     }
 
@@ -106,7 +97,7 @@ export class TokenCryptoService {
     try {
       decoded = jwt.decode(token, {
         complete: true,
-      }) as jwt.Jwt | null;
+      });
     } catch {
       throw new AuthSecurityException();
     }
@@ -162,8 +153,7 @@ export class TokenCryptoService {
         !Number.isInteger(payload.ver) ||
         typeof payload.iat !== 'number' ||
         typeof payload.exp !== 'number' ||
-        payload.exp - payload.iat >
-          this.envService.accessTokenTtlSeconds
+        payload.exp - payload.iat > this.envService.accessTokenTtlSeconds
       ) {
         throw new AuthSecurityException();
       }
@@ -181,18 +171,13 @@ export class TokenCryptoService {
 
   // Je calcule une empreinte HMAC-SHA256 du jeton.
   fingerprint(value: string): string {
-    return createHmac('sha256', this.refreshPepper)
-      .update(value)
-      .digest('hex');
+    return createHmac('sha256', this.refreshPepper).update(value).digest('hex');
   }
 
   // Je récupère et valide le pepper.
   private resolvePepper(): Buffer {
     if (this.envService.refreshTokenPepper) {
-      const pepper = Buffer.from(
-        this.envService.refreshTokenPepper,
-        'base64',
-      );
+      const pepper = Buffer.from(this.envService.refreshTokenPepper, 'base64');
 
       if (pepper.length >= 32) {
         return pepper;
@@ -207,9 +192,7 @@ export class TokenCryptoService {
 
     // En production, le pepper est obligatoire.
     if (this.envService.isProduction) {
-      throw new Error(
-        'AUTH_REFRESH_TOKEN_PEPPER is required in production',
-      );
+      throw new Error('AUTH_REFRESH_TOKEN_PEPPER is required in production');
     }
 
     // En développement, je crée un pepper temporaire.
@@ -228,26 +211,20 @@ export class TokenCryptoService {
       let publicKeys: TrustedKeys;
 
       try {
-        const parsed: unknown = JSON.parse(
-          this.envService.jwtPublicKeysJson,
-        );
+        const parsed: unknown = JSON.parse(this.envService.jwtPublicKeysJson);
 
         if (
           !parsed ||
           typeof parsed !== 'object' ||
           Array.isArray(parsed) ||
-          Object.values(parsed).some(
-            (value) => typeof value !== 'string',
-          )
+          Object.values(parsed).some((value) => typeof value !== 'string')
         ) {
           throw new Error('Invalid public keys');
         }
 
         publicKeys = parsed as TrustedKeys;
       } catch {
-        throw new Error(
-          'AUTH_JWT_PUBLIC_KEYS_JSON is invalid',
-        );
+        throw new Error('AUTH_JWT_PUBLIC_KEYS_JSON is invalid');
       }
 
       return {
@@ -261,9 +238,7 @@ export class TokenCryptoService {
 
     // Je refuse de démarrer sans clés en production.
     if (this.envService.isProduction) {
-      throw new Error(
-        'Production JWT key material is required',
-      );
+      throw new Error('Production JWT key material is required');
     }
 
     // En développement, je peux générer des clés temporaires.
@@ -297,39 +272,26 @@ export class TokenCryptoService {
   // Je vérifie que les clés publiques sont correctement déclarées.
   private validatePublicKeys(keys: TrustedKeys): void {
     for (const [kid, encodedKey] of Object.entries(keys)) {
-      if (
-        !/^[A-Za-z0-9._-]{1,100}$/.test(kid) ||
-        !encodedKey
-      ) {
-        throw new Error(
-          'JWT public key configuration is invalid',
-        );
+      if (!/^[A-Za-z0-9._-]{1,100}$/.test(kid) || !encodedKey) {
+        throw new Error('JWT public key configuration is invalid');
       }
     }
 
     if (!keys[this.envService.jwtActiveKid]) {
-      throw new Error(
-        'Active JWT key identifier is not trusted',
-      );
+      throw new Error('Active JWT key identifier is not trusted');
     }
   }
 
   // Je vérifie la validité et la compatibilité des clés ES256.
-  private validateKeyMaterial(
-    privateKeyPem: string,
-    keys: TrustedKeys,
-  ): void {
+  private validateKeyMaterial(privateKeyPem: string, keys: TrustedKeys): void {
     try {
       const privateKey = createPrivateKey(privateKeyPem);
 
       if (
         privateKey.asymmetricKeyType !== 'ec' ||
-        privateKey.asymmetricKeyDetails?.namedCurve !==
-          'prime256v1'
+        privateKey.asymmetricKeyDetails?.namedCurve !== 'prime256v1'
       ) {
-        throw new Error(
-          'JWT private key must be an EC P-256 key',
-        );
+        throw new Error('JWT private key must be an EC P-256 key');
       }
 
       const publicKeyObjects = new Map<
@@ -345,12 +307,9 @@ export class TokenCryptoService {
 
         if (
           publicKey.asymmetricKeyType !== 'ec' ||
-          publicKey.asymmetricKeyDetails?.namedCurve !==
-            'prime256v1'
+          publicKey.asymmetricKeyDetails?.namedCurve !== 'prime256v1'
         ) {
-          throw new Error(
-            `JWT public key ${kid} must be an EC P-256 key`,
-          );
+          throw new Error(`JWT public key ${kid} must be an EC P-256 key`);
         }
 
         publicKeyObjects.set(kid, publicKey);
@@ -361,9 +320,7 @@ export class TokenCryptoService {
       );
 
       if (!activePublicKey) {
-        throw new Error(
-          'Active JWT key identifier is not trusted',
-        );
+        throw new Error('Active JWT key identifier is not trusted');
       }
 
       // Je compare la clé publique calculée avec celle configurée.
@@ -381,16 +338,12 @@ export class TokenCryptoService {
         derived.length !== configured.length ||
         !timingSafeEqual(derived, configured)
       ) {
-        throw new Error(
-          'JWT private and public keys are incompatible',
-        );
+        throw new Error('JWT private and public keys are incompatible');
       }
     } catch (error) {
       throw new Error(
         `Invalid JWT key material: ${
-          error instanceof Error
-            ? error.message
-            : 'unknown error'
+          error instanceof Error ? error.message : 'unknown error'
         }`,
       );
     }

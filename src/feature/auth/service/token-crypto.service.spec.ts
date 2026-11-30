@@ -1,4 +1,3 @@
-
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import * as jwt from 'jsonwebtoken';
 import { ulid } from 'ulid';
@@ -25,13 +24,9 @@ describe('TokenCryptoService', () => {
   const envService = {
     isProduction: false,
     jwtActiveKid: 'test-key',
-    jwtPrivateKeyBase64: Buffer.from(
-      keys.privateKey,
-    ).toString('base64'),
+    jwtPrivateKeyBase64: Buffer.from(keys.privateKey).toString('base64'),
     jwtPublicKeysJson: JSON.stringify({
-      'test-key': Buffer.from(
-        keys.publicKey,
-      ).toString('base64'),
+      'test-key': Buffer.from(keys.publicKey).toString('base64'),
     }),
     refreshTokenPepper: randomBytes(32).toString('base64'),
     accessTokenTtlSeconds: 600,
@@ -44,11 +39,7 @@ describe('TokenCryptoService', () => {
     const accountId = ulid();
     const sessionId = ulid();
 
-    const token = service.signAccessToken(
-      accountId,
-      sessionId,
-      1,
-    );
+    const token = service.signAccessToken(accountId, sessionId, 1);
 
     const claims = service.verifyAccessToken(token);
 
@@ -59,18 +50,14 @@ describe('TokenCryptoService', () => {
 
   // Test 2 : je refuse un JWT mal formé.
   it('refuse un JWT mal formé', () => {
-    expect(() =>
-      service.verifyAccessToken('token-invalide'),
-    ).toThrow(AuthSecurityException);
+    expect(() => service.verifyAccessToken('token-invalide')).toThrow(
+      AuthSecurityException,
+    );
   });
 
   // Test 3 : je refuse un JWT dont le contenu a été modifié.
   it('refuse un JWT dont le contenu a été modifié', () => {
-    const token = service.signAccessToken(
-      ulid(),
-      ulid(),
-      1,
-    );
+    const token = service.signAccessToken(ulid(), ulid(), 1);
 
     const [header, payload, signature] = token.split('.');
 
@@ -80,14 +67,12 @@ describe('TokenCryptoService', () => {
 
     data.sub = ulid();
 
-    const modifiedPayload = Buffer.from(
-      JSON.stringify(data),
-    ).toString('base64url');
+    const modifiedPayload = Buffer.from(JSON.stringify(data)).toString(
+      'base64url',
+    );
 
     expect(() =>
-      service.verifyAccessToken(
-        `${header}.${modifiedPayload}.${signature}`,
-      ),
+      service.verifyAccessToken(`${header}.${modifiedPayload}.${signature}`),
     ).toThrow(AuthSecurityException);
   });
 
@@ -110,9 +95,7 @@ describe('TokenCryptoService', () => {
     expect(hash1).toBe(hash2);
     expect(hash1).toMatch(/^[a-f0-9]{64}$/);
 
-    expect(
-      service.fingerprint('autre-token'),
-    ).not.toBe(hash1);
+    expect(service.fingerprint('autre-token')).not.toBe(hash1);
   });
 
   // Test 6 : je refuse un JWT expiré.
@@ -138,9 +121,9 @@ describe('TokenCryptoService', () => {
       },
     );
 
-    expect(() =>
-      service.verifyAccessToken(token),
-    ).toThrow(AuthSecurityException);
+    expect(() => service.verifyAccessToken(token)).toThrow(
+      AuthSecurityException,
+    );
   });
 
   // Test 7 : je refuse un JWT avec une clé inconnue.
@@ -166,8 +149,8 @@ describe('TokenCryptoService', () => {
       },
     );
 
-    expect(() =>
-      service.verifyAccessToken(token),
-    ).toThrow(AuthSecurityException);
+    expect(() => service.verifyAccessToken(token)).toThrow(
+      AuthSecurityException,
+    );
   });
 });

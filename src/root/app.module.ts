@@ -1,4 +1,3 @@
-
 import { DynamicModule, Module } from '@nestjs/common';
 
 import { AppConfigModule } from '@common/config/app-config.module';

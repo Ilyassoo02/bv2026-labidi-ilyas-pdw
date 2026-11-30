@@ -1,4 +1,3 @@
-
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
@@ -33,16 +32,12 @@ export const configureApplication = async (
   );
 
   // J'enveloppe chaque succès dans mon format de réponse.
-  app.useGlobalInterceptors(
-    new ApiResponseInterceptor(app.get(Reflector)),
-  );
+  app.useGlobalInterceptors(new ApiResponseInterceptor(app.get(Reflector)));
 
   // Je récupère le logger de façon asynchrone, car il est transitoire, puis je transforme chaque erreur en réponse maîtrisée.
   const logger = await app.resolve(AppLogger);
 
-  app.useGlobalFilters(
-    new ApiExceptionFilter(logger),
-  );
+  app.useGlobalFilters(new ApiExceptionFilter(logger));
 
   // Je génère la documentation Swagger à partir des routes.
   const swaggerConfig = new DocumentBuilder()

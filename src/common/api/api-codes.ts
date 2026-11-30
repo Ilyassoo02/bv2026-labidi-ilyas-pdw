@@ -1,4 +1,3 @@
-
 /**
  * Je regroupe ici tous les codes applicatifs de mon API.
  * Un code publié devient un contrat :

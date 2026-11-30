@@ -1,4 +1,3 @@
-
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
@@ -31,11 +30,9 @@ export class PasswordCredentialService {
     manager: EntityManager,
     accountId: string,
   ): Promise<PasswordCredentialEntity | null> {
-    return manager
-      .getRepository(PasswordCredentialEntity)
-      .findOneBy({
-        accountId,
-      });
+    return manager.getRepository(PasswordCredentialEntity).findOneBy({
+      accountId,
+    });
   }
 
   // Je crée un mot de passe sécurisé pour un compte.
@@ -83,9 +80,7 @@ export class PasswordCredentialService {
           `ELSE locked_until END`,
       })
       .where('id = :credentialId', { credentialId })
-      .andWhere(
-        '(locked_until IS NULL OR locked_until <= CURRENT_TIMESTAMP)',
-      )
+      .andWhere('(locked_until IS NULL OR locked_until <= CURRENT_TIMESTAMP)')
       .execute();
   }
 
@@ -94,12 +89,10 @@ export class PasswordCredentialService {
     manager: EntityManager,
     credentialId: string,
   ): Promise<void> {
-    await manager
-      .getRepository(PasswordCredentialEntity)
-      .update(credentialId, {
-        failedAttempts: 0,
-        lockedUntil: null,
-        lastUsedAt: new Date(),
-      });
+    await manager.getRepository(PasswordCredentialEntity).update(credentialId, {
+      failedAttempts: 0,
+      lockedUntil: null,
+      lastUsedAt: new Date(),
+    });
   }
 }

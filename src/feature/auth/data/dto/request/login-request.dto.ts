@@ -1,12 +1,6 @@
-
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import {
-  IsEmail,
-  IsString,
-  MaxLength,
-  MinLength,
-} from 'class-validator';
+import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
 
 export class LoginRequestDto {
   // Je vérifie que l'adresse e-mail est valide.
@@ -17,10 +11,7 @@ export class LoginRequestDto {
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,
   )
-  @IsEmail(
-    {},
-    { message: 'api.auth.login.error.email.invalid' },
-  )
+  @IsEmail({}, { message: 'api.auth.login.error.email.invalid' })
   @MaxLength(320, {
     message: 'api.auth.login.error.email.too-long',
   })

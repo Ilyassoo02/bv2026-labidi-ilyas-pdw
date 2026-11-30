@@ -1,4 +1,3 @@
-
 import { ExecutionContext } from '@nestjs/common';
 
 import { AccessAuthGuard } from './access-auth.guard';
@@ -30,9 +29,7 @@ describe('AccessAuthGuard', () => {
   };
 
   // Je prépare une fausse requête HTTP.
-  const createContext = (
-    request: Record<string, unknown>,
-  ): ExecutionContext =>
+  const createContext = (request: Record<string, unknown>): ExecutionContext =>
     ({
       getHandler: jest.fn(),
       getClass: jest.fn(),
@@ -77,9 +74,7 @@ describe('AccessAuthGuard', () => {
       cookies: {},
     };
 
-    const result = await guard.canActivate(
-      createContext(request),
-    );
+    const result = await guard.canActivate(createContext(request));
 
     expect(result).toBe(true);
     expect(tokenCrypto.verifyAccessToken).not.toHaveBeenCalled();
@@ -92,9 +87,7 @@ describe('AccessAuthGuard', () => {
       cookies: {},
     };
 
-    await expect(
-      guard.canActivate(createContext(request)),
-    ).rejects.toThrow();
+    await expect(guard.canActivate(createContext(request))).rejects.toThrow();
   });
 
   // Test 3 : j'autorise une requête GET avec un JWT valide.
@@ -106,9 +99,7 @@ describe('AccessAuthGuard', () => {
       },
     };
 
-    const result = await guard.canActivate(
-      createContext(request),
-    );
+    const result = await guard.canActivate(createContext(request));
 
     expect(result).toBe(true);
 
@@ -131,9 +122,7 @@ describe('AccessAuthGuard', () => {
       },
     };
 
-    await guard.canActivate(
-      createContext(request),
-    );
+    await guard.canActivate(createContext(request));
 
     expect(csrf.assertValid).toHaveBeenCalledTimes(1);
   });
@@ -153,9 +142,7 @@ describe('AccessAuthGuard', () => {
       accessVersion: 2,
     });
 
-    await expect(
-      guard.canActivate(createContext(request)),
-    ).rejects.toThrow();
+    await expect(guard.canActivate(createContext(request))).rejects.toThrow();
   });
 
   // Test 6 : je refuse une requête si le contrôle CSRF échoue.
@@ -171,8 +158,8 @@ describe('AccessAuthGuard', () => {
       throw new Error('CSRF invalide');
     });
 
-    await expect(
-      guard.canActivate(createContext(request)),
-    ).rejects.toThrow('CSRF invalide');
+    await expect(guard.canActivate(createContext(request))).rejects.toThrow(
+      'CSRF invalide',
+    );
   });
 });

@@ -1,4 +1,3 @@
-
 import { Body, Controller, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 
@@ -13,9 +12,7 @@ export class TestValidationController {
   // Je laisse cette route accessible sans connexion pour mes tests.
   @Public()
   @Post()
-  validate(
-    @Body() body: TestValidationDto,
-  ): TestValidationDto {
+  validate(@Body() body: TestValidationDto): TestValidationDto {
     // Si la requête arrive ici, elle est valide
     // et sera enveloppée dans { code, result, data }.
     return body;

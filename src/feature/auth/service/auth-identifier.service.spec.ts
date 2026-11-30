@@ -1,4 +1,3 @@
-
 import { EntityManager } from 'typeorm';
 
 import { AuthIdentifierService } from './auth-identifier.service';
@@ -65,9 +64,7 @@ describe('AuthIdentifierService', () => {
       'test@example.com',
     );
 
-    expect(manager.getRepository).toHaveBeenCalledWith(
-      AuthIdentifierEntity,
-    );
+    expect(manager.getRepository).toHaveBeenCalledWith(AuthIdentifierEntity);
 
     expect(repository.findOneBy).toHaveBeenCalledWith({
       type: AuthIdentifierType.Email,

@@ -1,4 +1,3 @@
-
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 
@@ -43,9 +42,7 @@ export class AuthService {
   }
 
   // Je crée un nouveau compte utilisateur.
-  async register(
-    dto: RegisterRequestDto,
-  ): Promise<RegistrationResponseDto> {
+  async register(dto: RegisterRequestDto): Promise<RegistrationResponseDto> {
     // Je vérifie que le mot de passe respecte les règles.
     this.passwordPolicyService.assertValid(dto.password);
 
@@ -55,42 +52,38 @@ export class AuthService {
     try {
       // Je crée le compte, l'e-mail et le mot de passe
       // dans une seule transaction.
-      const account = await this.dataSource.transaction(
-        async (manager) => {
-          // Je vérifie si l'adresse e-mail existe déjà.
-          const existingIdentifier =
-            await this.authIdentifierService.findEmailInTransaction(
-              manager,
-              email,
-            );
-
-          if (existingIdentifier) {
-            throw this.emailAlreadyUsed();
-          }
-
-          // Je crée le compte.
-          const createdAccount =
-            await this.accountService.createInTransaction(
-              manager,
-            );
-
-          // J'enregistre l'adresse e-mail.
-          await this.authIdentifierService.create(
+      const account = await this.dataSource.transaction(async (manager) => {
+        // Je vérifie si l'adresse e-mail existe déjà.
+        const existingIdentifier =
+          await this.authIdentifierService.findEmailInTransaction(
             manager,
-            createdAccount.id,
             email,
           );
 
-          // J'enregistre le mot de passe haché.
-          await this.passwordCredentialService.create(
-            manager,
-            createdAccount.id,
-            dto.password,
-          );
+        if (existingIdentifier) {
+          throw this.emailAlreadyUsed();
+        }
 
-          return createdAccount;
-        },
-      );
+        // Je crée le compte.
+        const createdAccount =
+          await this.accountService.createInTransaction(manager);
+
+        // J'enregistre l'adresse e-mail.
+        await this.authIdentifierService.create(
+          manager,
+          createdAccount.id,
+          email,
+        );
+
+        // J'enregistre le mot de passe haché.
+        await this.passwordCredentialService.create(
+          manager,
+          createdAccount.id,
+          dto.password,
+        );
+
+        return createdAccount;
+      });
 
       // Je conserve une trace de l'inscription.
       this.appLogger.audit({
@@ -117,97 +110,83 @@ export class AuthService {
   }
 
   // Je connecte un utilisateur avec son e-mail et son mot de passe.
-  async login(
-    dto: LoginRequestDto,
-  ): Promise<AuthenticatedSession> {
+  async login(dto: LoginRequestDto): Promise<AuthenticatedSession> {
     const email = normalizeEmail(dto.email);
 
-    const result = await this.dataSource.transaction(
-      async (manager) => {
-        // Je recherche l'adresse e-mail.
-        const identifier =
-          await this.authIdentifierService.findEmailInTransaction(
-            manager,
-            email,
-          );
+    const result = await this.dataSource.transaction(async (manager) => {
+      // Je recherche l'adresse e-mail.
+      const identifier =
+        await this.authIdentifierService.findEmailInTransaction(manager, email);
 
-        // Si l'e-mail est inconnu, je fais une vérification factice.
-        if (!identifier) {
-          await this.passwordHasher.verifyAgainstDummy(
-            dto.password,
-          );
+      // Si l'e-mail est inconnu, je fais une vérification factice.
+      if (!identifier) {
+        await this.passwordHasher.verifyAgainstDummy(dto.password);
 
-          return null;
-        }
+        return null;
+      }
 
-        // Je recherche le compte.
-        const account =
-          await this.accountService.findByIdInTransaction(
-            manager,
-            identifier.accountId,
-          );
+      // Je recherche le compte.
+      const account = await this.accountService.findByIdInTransaction(
+        manager,
+        identifier.accountId,
+      );
 
-        // Je recherche le mot de passe enregistré.
-        const credential =
-          await this.passwordCredentialService.findByAccountIdInTransaction(
-            manager,
-            identifier.accountId,
-          );
-
-        // Je vérifie le mot de passe.
-        const passwordMatches = credential
-          ? await this.passwordHasher.verify(
-              credential.passwordHash,
-              dto.password,
-            )
-          : await this.passwordHasher.verifyAgainstDummy(
-              dto.password,
-            );
-
-        // Je vérifie si la connexion est autorisée.
-        if (
-          !account ||
-          !credential ||
-          !passwordMatches ||
-          !this.accountService.canAuthenticate(account) ||
-          credential.disabledAt !== null ||
-          (credential.lockedUntil !== null &&
-            credential.lockedUntil > new Date())
-        ) {
-          // Je compte les tentatives avec un mauvais mot de passe.
-          if (credential && !passwordMatches) {
-            await this.passwordCredentialService.recordFailedAttempt(
-              manager,
-              credential.id,
-            );
-          }
-
-          return null;
-        }
-
-        // Je remets le compteur d'échecs à zéro.
-        await this.passwordCredentialService.recordSuccessfulUse(
+      // Je recherche le mot de passe enregistré.
+      const credential =
+        await this.passwordCredentialService.findByAccountIdInTransaction(
           manager,
-          credential.id,
+          identifier.accountId,
         );
 
-        // Je crée une nouvelle session.
-        const createdSession =
-          await this.authSessionService.createSession(
-            manager,
-            account.id,
-          );
+      // Je vérifie le mot de passe.
+      const passwordMatches = credential
+        ? await this.passwordHasher.verify(
+            credential.passwordHash,
+            dto.password,
+          )
+        : await this.passwordHasher.verifyAgainstDummy(dto.password);
 
-        return {
-          accountId: account.id,
-          sessionId: createdSession.session.id,
-          accessVersion: createdSession.session.accessVersion,
-          refreshToken: createdSession.refreshToken,
-          csrfToken: createdSession.csrfToken,
-          refreshExpiresAt: createdSession.refreshExpiresAt,
-        };
-      },
-    );
+      // Je vérifie si la connexion est autorisée.
+      if (
+        !account ||
+        !credential ||
+        !passwordMatches ||
+        !this.accountService.canAuthenticate(account) ||
+        credential.disabledAt !== null ||
+        (credential.lockedUntil !== null && credential.lockedUntil > new Date())
+      ) {
+        // Je compte les tentatives avec un mauvais mot de passe.
+        if (credential && !passwordMatches) {
+          await this.passwordCredentialService.recordFailedAttempt(
+            manager,
+            credential.id,
+          );
+        }
+
+        return null;
+      }
+
+      // Je remets le compteur d'échecs à zéro.
+      await this.passwordCredentialService.recordSuccessfulUse(
+        manager,
+        credential.id,
+      );
+
+      // Je crée une nouvelle session.
+      const createdSession = await this.authSessionService.createSession(
+        manager,
+        account.id,
+      );
+
+      return {
+        accountId: account.id,
+        sessionId: createdSession.session.id,
+        accessVersion: createdSession.session.accessVersion,
+        refreshToken: createdSession.refreshToken,
+        csrfToken: createdSession.csrfToken,
+        refreshExpiresAt: createdSession.refreshExpiresAt,
+      };
+    });
 
     // Si la connexion échoue, je retourne toujours la même erreur.
     if (!result) {
@@ -244,19 +223,13 @@ export class AuthService {
 
   // Je déconnecte l'utilisateur de sa session actuelle.
   async logout(context: AuthContext): Promise<void> {
-    await this.authSessionService.revokeCurrent(
-      context.sessionId,
-      'logout',
-    );
+    await this.authSessionService.revokeCurrent(context.sessionId, 'logout');
   }
 
   // Je déconnecte l'utilisateur de toutes ses sessions.
   async logoutAll(context: AuthContext): Promise<void> {
     await this.dataSource.transaction((manager) =>
-      this.authSessionService.revokeAll(
-        manager,
-        context.accountId,
-      ),
+      this.authSessionService.revokeAll(manager, context.accountId),
     );
   }
 
@@ -273,13 +246,9 @@ export class AuthService {
 
   // Je prépare l'erreur si l'adresse e-mail existe déjà.
   private emailAlreadyUsed(): ApiException {
-    return new ApiException(
-      HttpStatus.CONFLICT,
-      ApiCode.AuthEmailAlreadyUsed,
-      {
-        logMessage: 'Registration rejected because email is already used',
-      },
-    );
+    return new ApiException(HttpStatus.CONFLICT, ApiCode.AuthEmailAlreadyUsed, {
+      logMessage: 'Registration rejected because email is already used',
+    });
   }
 
   // Je vérifie si PostgreSQL a détecté un doublon.

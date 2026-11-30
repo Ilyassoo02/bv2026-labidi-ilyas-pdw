@@ -1,4 +1,3 @@
-
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { timingSafeEqual } from 'node:crypto';
 import type { Request } from 'express';
@@ -10,15 +9,10 @@ import { TokenCryptoService } from './token-crypto.service';
 
 @Injectable()
 export class CsrfService {
-  constructor(
-    private readonly tokenCrypto: TokenCryptoService,
-  ) {}
+  constructor(private readonly tokenCrypto: TokenCryptoService) {}
 
   // Je vérifie le jeton CSRF envoyé par le navigateur.
-  assertValid(
-    request: Request,
-    session: AuthSessionEntity,
-  ): void {
+  assertValid(request: Request, session: AuthSessionEntity): void {
     // Je récupère le jeton depuis l'en-tête HTTP.
     const token = request.header('X-CSRF-Token');
 
@@ -31,10 +25,7 @@ export class CsrfService {
     }
 
     // Je calcule l'empreinte du jeton reçu.
-    const actual = Buffer.from(
-      this.tokenCrypto.fingerprint(token),
-      'hex',
-    );
+    const actual = Buffer.from(this.tokenCrypto.fingerprint(token), 'hex');
 
     // Je récupère l'empreinte stockée dans la session.
     const expectedHash = session.csrfTokenHash;

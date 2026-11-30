@@ -1,4 +1,3 @@
-
 import {
   CanActivate,
   ExecutionContext,
@@ -15,22 +14,14 @@ import { AuthSecurityException } from '../data/exception/auth-security.exception
 
 @Injectable()
 export class OriginGuard implements CanActivate {
-  constructor(
-    private readonly envService: EnvService,
-  ) {}
+  constructor(private readonly envService: EnvService) {}
 
   // Je vérifie l'origine des requêtes.
   canActivate(context: ExecutionContext): boolean {
-    const request = context
-      .switchToHttp()
-      .getRequest<Request>();
+    const request = context.switchToHttp().getRequest<Request>();
 
     // Je laisse passer les requêtes de lecture.
-    if (
-      !['POST', 'PUT', 'PATCH', 'DELETE'].includes(
-        request.method,
-      )
-    ) {
+    if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method)) {
       return true;
     }
 
@@ -38,22 +29,15 @@ export class OriginGuard implements CanActivate {
     const origin = request.header('Origin');
     const referer = request.header('Referer');
 
-    const candidate =
-      origin ?? this.originFromReferer(referer);
+    const candidate = origin ?? this.originFromReferer(referer);
 
     // Je vérifie si cette origine est autorisée.
-    if (
-      candidate &&
-      this.envService.corsOrigins.includes(candidate)
-    ) {
+    if (candidate && this.envService.corsOrigins.includes(candidate)) {
       return true;
     }
 
     // Je tolère l'absence d'origine hors production.
-    if (
-      !candidate &&
-      !this.envService.isProduction
-    ) {
+    if (!candidate && !this.envService.isProduction) {
       return true;
     }
 
@@ -65,9 +49,7 @@ export class OriginGuard implements CanActivate {
   }
 
   // Je récupère l'origine depuis le Referer.
-  private originFromReferer(
-    referer: string | undefined,
-  ): string | undefined {
+  private originFromReferer(referer: string | undefined): string | undefined {
     if (!referer) {
       return undefined;
     }

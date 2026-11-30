@@ -1,4 +1,3 @@
-
 import { Injectable } from '@nestjs/common';
 import type { Request } from 'express';
 import { DataSource } from 'typeorm';
@@ -45,9 +44,7 @@ export class RefreshTokenService {
   // Je renouvelle un refresh token.
   async rotate(request: Request): Promise<RotatedRefresh> {
     // Je récupère le refresh token dans les cookies.
-    const cookies = request.cookies as
-      | Record<string, unknown>
-      | undefined;
+    const cookies = request.cookies as Record<string, unknown> | undefined;
 
     const refreshToken = cookies?.[this.cookies.names.refresh];
 
@@ -64,37 +61,26 @@ export class RefreshTokenService {
     const csrfToken = request.header('X-CSRF-Token');
 
     if (!csrfToken) {
-      throw new AuthSecurityException(
-        ApiCode.AuthCsrfInvalid,
-        403,
-      );
+      throw new AuthSecurityException(ApiCode.AuthCsrfInvalid, 403);
     }
 
     // Je réalise toutes les modifications dans une transaction.
     const result = await this.dataSource.transaction<
       RotatedRefresh | ReplayDetected
     >(async (manager) => {
-      const tokenRepository = manager.getRepository(
-        AuthRefreshTokenEntity,
-      );
+      const tokenRepository = manager.getRepository(AuthRefreshTokenEntity);
 
-      const sessionRepository = manager.getRepository(
-        AuthSessionEntity,
-      );
+      const sessionRepository = manager.getRepository(AuthSessionEntity);
 
       // Je recherche le jeton grâce à son empreinte.
-      const tokenHash = this.tokenCrypto.fingerprint(
-        refreshToken,
-      );
+      const tokenHash = this.tokenCrypto.fingerprint(refreshToken);
 
       const candidate = await tokenRepository.findOneBy({
         tokenHash,
       });
 
       if (!candidate) {
-        throw new AuthSecurityException(
-          ApiCode.AuthRefreshInvalid,
-        );
+        throw new AuthSecurityException(ApiCode.AuthRefreshInvalid);
       }
 
       // Je verrouille la session pendant le renouvellement.
@@ -108,9 +94,7 @@ export class RefreshTokenService {
       });
 
       if (!session) {
-        throw new AuthSecurityException(
-          ApiCode.AuthRefreshInvalid,
-        );
+        throw new AuthSecurityException(ApiCode.AuthRefreshInvalid);
       }
 
       // Je verrouille également le refresh token.
@@ -128,21 +112,12 @@ export class RefreshTokenService {
         token.tokenHash !== tokenHash ||
         token.sessionId !== session.id
       ) {
-        throw new AuthSecurityException(
-          ApiCode.AuthRefreshInvalid,
-        );
+        throw new AuthSecurityException(ApiCode.AuthRefreshInvalid);
       }
 
       // Je détecte la réutilisation d'un ancien jeton.
-      if (
-        token.consumedAt !== null ||
-        token.revokedAt !== null
-      ) {
-        await this.sessions.revoke(
-          manager,
-          session.id,
-          'refresh-reuse',
-        );
+      if (token.consumedAt !== null || token.revokedAt !== null) {
+        await this.sessions.revoke(manager, session.id, 'refresh-reuse');
 
         return { replayDetected: true };
       }
@@ -153,33 +128,24 @@ export class RefreshTokenService {
         session.expiresAt <= new Date() ||
         session.revokedAt !== null
       ) {
-        throw new AuthSecurityException(
-          ApiCode.AuthRefreshInvalid,
-        );
+        throw new AuthSecurityException(ApiCode.AuthRefreshInvalid);
       }
 
       // Je vérifie que le compte peut toujours se connecter.
-      const account =
-        await this.accountService.findByIdInTransaction(
-          manager,
-          session.accountId,
-        );
+      const account = await this.accountService.findByIdInTransaction(
+        manager,
+        session.accountId,
+      );
 
-      if (
-        !account ||
-        !this.accountService.canAuthenticate(account)
-      ) {
-        throw new AuthSecurityException(
-          ApiCode.AuthRefreshInvalid,
-        );
+      if (!account || !this.accountService.canAuthenticate(account)) {
+        throw new AuthSecurityException(ApiCode.AuthRefreshInvalid);
       }
 
       // Je valide la protection CSRF.
       this.csrfService.assertValid(request, session);
 
       // Je crée un nouveau refresh token.
-      const newRefreshToken =
-        this.tokenCrypto.createOpaqueToken();
+      const newRefreshToken = this.tokenCrypto.createOpaqueToken();
 
       const now = new Date();
 
@@ -188,10 +154,7 @@ export class RefreshTokenService {
         Math.min(
           session.expiresAt.getTime(),
           now.getTime() +
-            this.envService.get(
-              'AUTH_REFRESH_TOKEN_TTL_SECONDS',
-            ) *
-              1000,
+            this.envService.get('AUTH_REFRESH_TOKEN_TTL_SECONDS') * 1000,
         ),
       );
 
@@ -203,9 +166,7 @@ export class RefreshTokenService {
           // Je conserve la famille du refresh token précédent.
           familyId: token.familyId,
 
-          tokenHash: this.tokenCrypto.fingerprint(
-            newRefreshToken,
-          ),
+          tokenHash: this.tokenCrypto.fingerprint(newRefreshToken),
           expiresAt: refreshExpiresAt,
           consumedAt: null,
           revokedAt: null,
@@ -214,9 +175,7 @@ export class RefreshTokenService {
         }),
       );
 
-      this.throwIfInjected(
-        'after-successor-persistence',
-      );
+      this.throwIfInjected('after-successor-persistence');
 
       // Je marque l'ancien jeton comme consommé.
       token.consumedAt = now;
@@ -243,9 +202,7 @@ export class RefreshTokenService {
 
     // Je refuse la connexion si un ancien jeton a été réutilisé.
     if ('replayDetected' in result) {
-      throw new AuthSecurityException(
-        ApiCode.AuthRefreshInvalid,
-      );
+      throw new AuthSecurityException(ApiCode.AuthRefreshInvalid);
     }
 
     return result;
@@ -253,14 +210,8 @@ export class RefreshTokenService {
 
   // Je simule certaines pannes pour les tests.
   private throwIfInjected(point: string): void {
-    if (
-      this.envService.get(
-        'AUTH_TEST_REFRESH_FAILURE_POINT',
-      ) === point
-    ) {
-      throw new Error(
-        `Injected refresh failure: ${point}`,
-      );
+    if (this.envService.get('AUTH_TEST_REFRESH_FAILURE_POINT') === point) {
+      throw new Error(`Injected refresh failure: ${point}`);
     }
   }
 }

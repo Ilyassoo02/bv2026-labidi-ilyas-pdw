@@ -1,4 +1,3 @@
-
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AppMode, LogLevel } from './data/enum';
@@ -124,9 +123,7 @@ export class EnvService {
   }
 
   // Je récupère une variable validée avec son type exact.
-  get<T extends keyof ValidatedEnvironment>(
-    key: T,
-  ): ValidatedEnvironment[T] {
+  get<T extends keyof ValidatedEnvironment>(key: T): ValidatedEnvironment[T] {
     return this.configService.get(key, { infer: true });
   }
 }

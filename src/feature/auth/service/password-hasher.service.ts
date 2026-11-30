@@ -32,8 +32,6 @@ export class PasswordHasherService {
 
   // Je vérifie contre un hash factice si le compte n'existe pas.
   verifyAgainstDummy(password: string): Promise<boolean> {
-    return this.dummyHashPromise.then((hash) =>
-      this.verify(hash, password),
-    );
+    return this.dummyHashPromise.then((hash) => this.verify(hash, password));
   }
 }

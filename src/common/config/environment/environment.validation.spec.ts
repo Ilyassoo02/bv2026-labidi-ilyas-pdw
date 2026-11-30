@@ -1,4 +1,3 @@
-
 import { validateEnvironment } from './environment.validation';
 
 describe('validateEnvironment', () => {

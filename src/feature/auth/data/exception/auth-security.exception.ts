@@ -1,8 +1,5 @@
 import { HttpStatus } from '@nestjs/common';
-import {
-  ApiCode,
-  type ApiCodeValue,
-} from '../../../../common/api/api-codes';
+import { ApiCode, type ApiCodeValue } from '../../../../common/api/api-codes';
 import { ApiException } from '../../../../common/api/api-exception';
 
 export class AuthSecurityException extends ApiException {
@@ -15,4 +12,3 @@ export class AuthSecurityException extends ApiException {
     });
   }
 }
-

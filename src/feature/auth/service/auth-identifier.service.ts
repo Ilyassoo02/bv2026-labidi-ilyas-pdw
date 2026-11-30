@@ -1,4 +1,3 @@
-
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
@@ -14,9 +13,7 @@ export class AuthIdentifierService {
   ) {}
 
   // Je recherche un identifiant avec son adresse e-mail.
-  async findEmail(
-    value: string,
-  ): Promise<AuthIdentifierEntity | null> {
+  async findEmail(value: string): Promise<AuthIdentifierEntity | null> {
     return this.identifierRepository.findOneBy({
       type: AuthIdentifierType.Email,
       value,

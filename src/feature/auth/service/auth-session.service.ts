@@ -1,12 +1,6 @@
-
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import {
-  DataSource,
-  EntityManager,
-  IsNull,
-  Repository,
-} from 'typeorm';
+import { DataSource, EntityManager, IsNull, Repository } from 'typeorm';
 
 import { EnvService } from '../../../common/config/env.service';
 import { AccountService } from '../../account/account.service';
@@ -102,9 +96,7 @@ export class AuthSessionService {
   }
 
   // Je vérifie qu'une session est toujours autorisée.
-  async verifyContext(
-    context: AuthContext,
-  ): Promise<AuthSessionEntity> {
+  async verifyContext(context: AuthContext): Promise<AuthSessionEntity> {
     const session = await this.sessionRepository.findOneBy({
       id: context.sessionId,
     });
@@ -119,14 +111,9 @@ export class AuthSessionService {
     }
 
     // Je vérifie également que le compte peut se connecter.
-    const account = await this.accountService.findById(
-      context.accountId,
-    );
+    const account = await this.accountService.findById(context.accountId);
 
-    if (
-      !account ||
-      !this.accountService.canAuthenticate(account)
-    ) {
+    if (!account || !this.accountService.canAuthenticate(account)) {
       throw new AuthSecurityException();
     }
 
@@ -164,16 +151,11 @@ export class AuthSessionService {
   }
 
   // Je révoque toutes les sessions actives d'un compte.
-  async revokeAll(
-    manager: EntityManager,
-    accountId: string,
-  ): Promise<void> {
-    const sessions = await manager
-      .getRepository(AuthSessionEntity)
-      .findBy({
-        accountId,
-        revokedAt: IsNull(),
-      });
+  async revokeAll(manager: EntityManager, accountId: string): Promise<void> {
+    const sessions = await manager.getRepository(AuthSessionEntity).findBy({
+      accountId,
+      revokedAt: IsNull(),
+    });
 
     for (const session of sessions) {
       await this.revoke(manager, session.id, 'logout-all');
@@ -181,10 +163,7 @@ export class AuthSessionService {
   }
 
   // Je révoque une session dans une transaction.
-  async revokeCurrent(
-    sessionId: string,
-    reason: string,
-  ): Promise<void> {
+  async revokeCurrent(sessionId: string, reason: string): Promise<void> {
     await this.dataSource.transaction((manager) =>
       this.revoke(manager, sessionId, reason),
     );
@@ -192,23 +171,17 @@ export class AuthSessionService {
 
   // Je récupère la durée maximale d'une session.
   private accountSessionTtlMilliseconds(): number {
-    return (
-      this.envService.get('AUTH_SESSION_ABSOLUTE_TTL_SECONDS') * 1000
-    );
+    return this.envService.get('AUTH_SESSION_ABSOLUTE_TTL_SECONDS') * 1000;
   }
 
   // Je récupère la durée de vie des refresh tokens.
   private refreshTtlMilliseconds(): number {
-    return (
-      this.envService.get('AUTH_REFRESH_TOKEN_TTL_SECONDS') * 1000
-    );
+    return this.envService.get('AUTH_REFRESH_TOKEN_TTL_SECONDS') * 1000;
   }
 
   // Je gère les simulations de panne utilisées pendant les tests.
   private throwIfInjected(point: string): void {
-    if (
-      this.envService.get('AUTH_TEST_REFRESH_FAILURE_POINT') === point
-    ) {
+    if (this.envService.get('AUTH_TEST_REFRESH_FAILURE_POINT') === point) {
       throw new Error(`Injected auth-session failure: ${point}`);
     }
   }

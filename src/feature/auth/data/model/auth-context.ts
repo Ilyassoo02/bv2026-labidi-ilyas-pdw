@@ -1,5 +1,4 @@
-
- // Je définis les informations d'un utilisateur authentifié.
+// Je définis les informations d'un utilisateur authentifié.
 export type AuthContext = {
   accountId: string;
   sessionId: string;

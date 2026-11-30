@@ -1,81 +1,122 @@
-
-import { EntityManager } from 'typeorm';
+import type { EntityManager } from 'typeorm';
 
 import { PasswordCredentialService } from './password-credential.service';
 import { PasswordCredentialEntity } from '../entities/password-credential.entity';
+
+// Je définis les informations nécessaires pour mes tests.
+type TestCredential = {
+  accountId: string;
+  passwordHash: string;
+};
 
 describe('PasswordCredentialService', () => {
   let service: PasswordCredentialService;
 
   // Je prépare une fausse requête SQL.
-  let queryBuilder: {
-    update: jest.Mock;
-    set: jest.Mock;
-    where: jest.Mock;
-    andWhere: jest.Mock;
-    execute: jest.Mock;
+  const queryBuilder = {
+    update: jest.fn().mockReturnThis(),
+
+    set: jest
+      .fn((values: Record<string, unknown>) => {
+        void values;
+      })
+      .mockReturnThis(),
+
+    where: jest.fn().mockReturnThis(),
+
+    andWhere: jest.fn().mockReturnThis(),
+
+    execute: jest.fn(() => Promise.resolve({ affected: 1 })),
   };
 
   // Je prépare une fausse base de données.
-  let repository: {
-    findOneBy: jest.Mock;
-    create: jest.Mock;
-    save: jest.Mock;
-    update: jest.Mock;
-    createQueryBuilder: jest.Mock;
+  const repository = {
+    findOneBy: jest.fn((criteria: unknown): Promise<TestCredential | null> => {
+      void criteria;
+      return Promise.resolve(null);
+    }),
+
+    create: jest.fn((data: Record<string, unknown>) => data),
+
+    save: jest.fn((data: Record<string, unknown>) => Promise.resolve(data)),
+
+    update: jest.fn((id: string, data: Record<string, unknown>) => {
+      void id;
+      void data;
+
+      return Promise.resolve({ affected: 1 });
+    }),
+
+    createQueryBuilder: jest.fn(() => queryBuilder),
   };
 
-  let manager: {
-    getRepository: jest.Mock;
+  // Je prépare un faux gestionnaire de transactions.
+  const manager = {
+    getRepository: jest.fn((entity: unknown) => {
+      void entity;
+      return repository;
+    }),
   };
 
-  let passwordHasher: {
-    hash: jest.Mock;
+  // Je simule le hachage du mot de passe.
+  const passwordHasher = {
+    hash: jest.fn((password: string) => {
+      void password;
+
+      return Promise.resolve('$argon2id$hash-test');
+    }),
   };
 
-  let envService: {
-    get: jest.Mock;
+  // Je simule les paramètres de sécurité.
+  const envService = {
+    get: jest.fn((key: string): number | undefined => {
+      if (key === 'AUTH_PASSWORD_MAX_ATTEMPTS') {
+        return 5;
+      }
+
+      if (key === 'AUTH_PASSWORD_LOCKOUT_SECONDS') {
+        return 900;
+      }
+
+      return undefined;
+    }),
   };
 
   beforeEach(() => {
-    queryBuilder = {
-      update: jest.fn().mockReturnThis(),
-      set: jest.fn().mockReturnThis(),
-      where: jest.fn().mockReturnThis(),
-      andWhere: jest.fn().mockReturnThis(),
-      execute: jest.fn().mockResolvedValue({ affected: 1 }),
-    };
+    // Je réinitialise les appels entre les tests.
+    jest.clearAllMocks();
 
-    repository = {
-      findOneBy: jest.fn(),
-      create: jest.fn(),
-      save: jest.fn(),
-      update: jest.fn().mockResolvedValue({ affected: 1 }),
-      createQueryBuilder: jest.fn().mockReturnValue(queryBuilder),
-    };
+    // Je prépare les résultats par défaut.
+    repository.findOneBy.mockResolvedValue(null);
 
-    manager = {
-      getRepository: jest.fn().mockReturnValue(repository),
-    };
+    repository.create.mockImplementation(
+      (data: Record<string, unknown>) => data,
+    );
 
-    passwordHasher = {
-      hash: jest.fn().mockResolvedValue('$argon2id$hash-test'),
-    };
+    repository.save.mockImplementation((data: Record<string, unknown>) =>
+      Promise.resolve(data),
+    );
 
-    envService = {
-      get: jest.fn((key: string) => {
-        if (key === 'AUTH_PASSWORD_MAX_ATTEMPTS') {
-          return 5;
-        }
+    repository.update.mockResolvedValue({
+      affected: 1,
+    });
 
-        if (key === 'AUTH_PASSWORD_LOCKOUT_SECONDS') {
-          return 900;
-        }
+    repository.createQueryBuilder.mockReturnValue(queryBuilder);
 
-        return undefined;
-      }),
-    };
+    queryBuilder.update.mockReturnThis();
+    queryBuilder.set.mockReturnThis();
+    queryBuilder.where.mockReturnThis();
+    queryBuilder.andWhere.mockReturnThis();
 
+    queryBuilder.execute.mockResolvedValue({
+      affected: 1,
+    });
+
+    manager.getRepository.mockReturnValue(repository);
+
+    passwordHasher.hash.mockResolvedValue('$argon2id$hash-test');
+
+    // Je crée mon service avec les dépendances fictives.
     service = new PasswordCredentialService(
       repository as never,
       passwordHasher as never,
@@ -95,6 +136,7 @@ describe('PasswordCredentialService', () => {
     const result = await service.findByAccountId('compte-1');
 
     expect(result).toEqual(credential);
+
     expect(repository.findOneBy).toHaveBeenCalledWith({
       accountId: 'compte-1',
     });
@@ -129,18 +171,13 @@ describe('PasswordCredentialService', () => {
 
   // Test 4 : je vérifie que le mot de passe est haché.
   it('crée un mot de passe haché', async () => {
-    repository.create.mockImplementation((data) => data);
-    repository.save.mockImplementation(async (data) => data);
-
     const result = await service.create(
       manager as unknown as EntityManager,
       'compte-1',
       'MonMotDePasseDeTest123!',
     );
 
-    expect(passwordHasher.hash).toHaveBeenCalledWith(
-      'MonMotDePasseDeTest123!',
-    );
+    expect(passwordHasher.hash).toHaveBeenCalledWith('MonMotDePasseDeTest123!');
 
     expect(repository.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -153,6 +190,7 @@ describe('PasswordCredentialService', () => {
     );
 
     expect(repository.save).toHaveBeenCalled();
+
     expect(result.passwordHash).toBe('$argon2id$hash-test');
   });
 
@@ -163,22 +201,24 @@ describe('PasswordCredentialService', () => {
       'credential-1',
     );
 
-    expect(queryBuilder.update).toHaveBeenCalledWith(
-      PasswordCredentialEntity,
-    );
+    // Je vérifie que la bonne entité est mise à jour.
+    expect(queryBuilder.update).toHaveBeenCalledWith(PasswordCredentialEntity);
 
-    expect(queryBuilder.set).toHaveBeenCalledWith(
-      expect.objectContaining({
-        failedAttempts: expect.any(Function),
-        lastFailedAt: expect.any(Function),
-        lockedUntil: expect.any(Function),
-      }),
-    );
+    expect(queryBuilder.set).toHaveBeenCalledTimes(1);
 
-    expect(queryBuilder.where).toHaveBeenCalledWith(
-      'id = :credentialId',
-      { credentialId: 'credential-1' },
-    );
+    // Je récupère les modifications préparées pour PostgreSQL.
+    const modifications = queryBuilder.set.mock.calls[0][0];
+
+    // Je vérifie que les champs sont calculés par des fonctions SQL.
+    expect(typeof modifications.failedAttempts).toBe('function');
+
+    expect(typeof modifications.lastFailedAt).toBe('function');
+
+    expect(typeof modifications.lockedUntil).toBe('function');
+
+    expect(queryBuilder.where).toHaveBeenCalledWith('id = :credentialId', {
+      credentialId: 'credential-1',
+    });
 
     expect(queryBuilder.execute).toHaveBeenCalled();
   });
@@ -190,9 +230,7 @@ describe('PasswordCredentialService', () => {
       'credential-1',
     );
 
-    expect(envService.get).toHaveBeenCalledWith(
-      'AUTH_PASSWORD_MAX_ATTEMPTS',
-    );
+    expect(envService.get).toHaveBeenCalledWith('AUTH_PASSWORD_MAX_ATTEMPTS');
 
     expect(envService.get).toHaveBeenCalledWith(
       'AUTH_PASSWORD_LOCKOUT_SECONDS',
@@ -211,8 +249,12 @@ describe('PasswordCredentialService', () => {
       expect.objectContaining({
         failedAttempts: 0,
         lockedUntil: null,
-        lastUsedAt: expect.any(Date),
       }),
     );
+
+    // Je vérifie également la date de dernière utilisation.
+    const modifications = repository.update.mock.calls[0][1];
+
+    expect(modifications.lastUsedAt).toBeInstanceOf(Date);
   });
 });

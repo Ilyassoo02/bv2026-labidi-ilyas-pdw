@@ -1,4 +1,3 @@
-
 import { Column, Entity, ForeignKey, Index } from 'typeorm';
 import { BasePersistenceEntity } from '@common/database/base-persistence.entity';
 import { AuthSessionEntity } from './auth-session.entity';

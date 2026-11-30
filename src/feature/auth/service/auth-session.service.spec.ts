@@ -1,5 +1,4 @@
-
-import { EntityManager } from 'typeorm';
+import type { EntityManager } from 'typeorm';
 
 import { AuthSessionService } from './auth-session.service';
 import { AuthSessionEntity } from '../entities/auth-session.entity';
@@ -14,52 +13,47 @@ describe('AuthSessionService', () => {
     set: jest.fn().mockReturnThis(),
     where: jest.fn().mockReturnThis(),
     andWhere: jest.fn().mockReturnThis(),
-    execute: jest.fn().mockResolvedValue({ affected: 1 }),
+    execute: jest.fn(() => Promise.resolve({ affected: 1 })),
   };
 
   // Je prépare le repository des sessions.
   const sessionRepository = {
-    create: jest.fn(),
-    save: jest.fn(),
-    findOneBy: jest.fn(),
-    findBy: jest.fn(),
-    update: jest.fn(),
+    create: jest.fn((data: Record<string, unknown>) => ({
+      id: 'session-1',
+      ...data,
+    })),
+
+    save: jest.fn((data: unknown) => Promise.resolve(data)),
+
+    findOneBy: jest.fn((criteria: unknown): Promise<unknown> => {
+      void criteria;
+      return Promise.resolve(null);
+    }),
+
+    findBy: jest.fn((criteria: unknown): Promise<unknown[]> => {
+      void criteria;
+      return Promise.resolve([]);
+    }),
+
+    update: jest.fn((id: string, data: Record<string, unknown>) => {
+      void id;
+      void data;
+      return Promise.resolve({ affected: 1 });
+    }),
   };
 
   // Je prépare le repository des refresh tokens.
   const refreshRepository = {
-    create: jest.fn(),
-    save: jest.fn(),
-    createQueryBuilder: jest.fn(),
+    create: jest.fn((data: Record<string, unknown>) => data),
+
+    save: jest.fn((data: unknown) => Promise.resolve(data)),
+
+    createQueryBuilder: jest.fn(() => queryBuilder),
   };
 
+  // Je simule le gestionnaire des repositories.
   const manager = {
-    getRepository: jest.fn(),
-  };
-
-  const tokenCrypto = {
-    createOpaqueToken: jest.fn(),
-    fingerprint: jest.fn(),
-  };
-
-  const accountService = {
-    findById: jest.fn(),
-    canAuthenticate: jest.fn(),
-  };
-
-  const envService = {
-    get: jest.fn(),
-  };
-
-  const dataSource = {
-    transaction: jest.fn(),
-  };
-
-  beforeEach(() => {
-    jest.clearAllMocks();
-
-    // Je configure les repositories fictifs.
-    manager.getRepository.mockImplementation((entity) => {
+    getRepository: jest.fn((entity: unknown): unknown => {
       if (entity === AuthSessionEntity) {
         return sessionRepository;
       }
@@ -69,35 +63,104 @@ describe('AuthSessionService', () => {
       }
 
       return undefined;
+    }),
+  };
+
+  // Je simule la création et le hachage des jetons.
+  const tokenCrypto = {
+    createOpaqueToken: jest.fn(() => 'token-test'),
+
+    fingerprint: jest.fn((value: string): string => `hash-${value}`),
+  };
+
+  // Je simule le service des comptes.
+  const accountService = {
+    findById: jest.fn(() =>
+      Promise.resolve({
+        id: 'compte-1',
+        status: 'ACTIVE',
+      }),
+    ),
+
+    canAuthenticate: jest.fn(() => true),
+  };
+
+  // Je simule la configuration de l'application.
+  const envService = {
+    get: jest.fn((key: string): string | number => {
+      if (key === 'AUTH_SESSION_ABSOLUTE_TTL_SECONDS') {
+        return 2592000;
+      }
+
+      if (key === 'AUTH_REFRESH_TOKEN_TTL_SECONDS') {
+        return 604800;
+      }
+
+      return '';
+    }),
+  };
+
+  // Je simule une transaction PostgreSQL.
+  const dataSource = {
+    transaction: jest.fn(
+      (
+        callback: (transactionManager: EntityManager) => Promise<unknown>,
+      ): Promise<unknown> => callback(manager as unknown as EntityManager),
+    ),
+  };
+
+  beforeEach(() => {
+    // Je réinitialise les appels des fonctions simulées.
+    jest.clearAllMocks();
+
+    // Je configure les repositories fictifs.
+    sessionRepository.create.mockImplementation(
+      (data: Record<string, unknown>) => ({
+        id: 'session-1',
+        ...data,
+      }),
+    );
+
+    sessionRepository.save.mockImplementation((data: unknown) =>
+      Promise.resolve(data),
+    );
+
+    sessionRepository.update.mockResolvedValue({
+      affected: 1,
     });
 
-    sessionRepository.create.mockImplementation((data) => ({
-      id: 'session-1',
-      ...data,
-    }));
-
-    sessionRepository.save.mockImplementation(async (data) => data);
-    sessionRepository.update.mockResolvedValue({ affected: 1 });
+    sessionRepository.findOneBy.mockResolvedValue(null);
     sessionRepository.findBy.mockResolvedValue([]);
 
-    refreshRepository.create.mockImplementation((data) => data);
-    refreshRepository.save.mockImplementation(async (data) => data);
+    refreshRepository.create.mockImplementation(
+      (data: Record<string, unknown>) => data,
+    );
+
+    refreshRepository.save.mockImplementation((data: unknown) =>
+      Promise.resolve(data),
+    );
+
     refreshRepository.createQueryBuilder.mockReturnValue(queryBuilder);
 
     queryBuilder.update.mockReturnThis();
     queryBuilder.set.mockReturnThis();
     queryBuilder.where.mockReturnThis();
     queryBuilder.andWhere.mockReturnThis();
-    queryBuilder.execute.mockResolvedValue({ affected: 1 });
 
+    queryBuilder.execute.mockResolvedValue({
+      affected: 1,
+    });
+
+    // Je prépare les deux jetons générés lors de la connexion.
     tokenCrypto.createOpaqueToken
       .mockReturnValueOnce('csrf-token-test')
       .mockReturnValueOnce('refresh-token-test');
 
     tokenCrypto.fingerprint.mockImplementation(
-      (value: string) => `hash-${value}`,
+      (value: string): string => `hash-${value}`,
     );
 
+    // Je prépare un compte actif.
     accountService.findById.mockResolvedValue({
       id: 'compte-1',
       status: 'ACTIVE',
@@ -105,7 +168,8 @@ describe('AuthSessionService', () => {
 
     accountService.canAuthenticate.mockReturnValue(true);
 
-    envService.get.mockImplementation((key: string) => {
+    // Je configure les durées de validité.
+    envService.get.mockImplementation((key: string): string | number => {
       if (key === 'AUTH_SESSION_ABSOLUTE_TTL_SECONDS') {
         return 2592000;
       }
@@ -118,7 +182,9 @@ describe('AuthSessionService', () => {
     });
 
     dataSource.transaction.mockImplementation(
-      async (callback) => callback(manager),
+      (
+        callback: (transactionManager: EntityManager) => Promise<unknown>,
+      ): Promise<unknown> => callback(manager as unknown as EntityManager),
     );
 
     // Je crée mon service avec les dépendances fictives.
@@ -220,14 +286,22 @@ describe('AuthSessionService', () => {
       'logout',
     );
 
-    expect(sessionRepository.update).toHaveBeenCalledWith(
-      'session-1',
-      expect.objectContaining({
-        revokedAt: expect.any(Date),
-        revocationReason: 'logout',
-      }),
-    );
+    // Je vérifie que la session est révoquée.
+    expect(sessionRepository.update).toHaveBeenCalledTimes(1);
 
+    const updateCall = sessionRepository.update.mock.calls[0];
+
+    expect(updateCall[0]).toBe('session-1');
+
+    // Je vérifie la raison de la révocation.
+    expect(updateCall[1]).toMatchObject({
+      revocationReason: 'logout',
+    });
+
+    // Je vérifie la date de révocation.
+    expect(updateCall[1].revokedAt).toBeInstanceOf(Date);
+
+    // Je vérifie que les refresh tokens sont également révoqués.
     expect(queryBuilder.execute).toHaveBeenCalled();
   });
 
@@ -238,10 +312,7 @@ describe('AuthSessionService', () => {
       { id: 'session-2' },
     ]);
 
-    await service.revokeAll(
-      manager as unknown as EntityManager,
-      'compte-1',
-    );
+    await service.revokeAll(manager as unknown as EntityManager, 'compte-1');
 
     expect(sessionRepository.update).toHaveBeenCalledTimes(2);
     expect(queryBuilder.execute).toHaveBeenCalledTimes(2);

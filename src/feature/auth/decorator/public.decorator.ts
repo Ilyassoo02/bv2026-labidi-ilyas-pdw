@@ -1,4 +1,3 @@
-
 import { SetMetadata } from '@nestjs/common';
 
 // Je définis la clé utilisée pour identifier les routes publiques.

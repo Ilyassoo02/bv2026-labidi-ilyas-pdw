@@ -1,4 +1,3 @@
-
 import { EnvService } from '../../../common/config/env.service';
 import { ValidationException } from '../../../common/api/api-exception';
 import { PasswordPolicyService } from './password-policy.service';

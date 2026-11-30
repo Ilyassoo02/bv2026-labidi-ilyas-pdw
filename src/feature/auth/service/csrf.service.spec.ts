@@ -1,4 +1,3 @@
-
 import { HttpStatus } from '@nestjs/common';
 import { createHmac, randomBytes } from 'node:crypto';
 import type { Request } from 'express';
@@ -15,9 +14,7 @@ describe('CsrfService', () => {
 
   const tokenCrypto = {
     fingerprint: (token: string): string =>
-      createHmac('sha256', pepper)
-        .update(token)
-        .digest('hex'),
+      createHmac('sha256', pepper).update(token).digest('hex'),
   } as TokenCryptoService;
 
   const service = new CsrfService(tokenCrypto);
@@ -26,15 +23,11 @@ describe('CsrfService', () => {
   const createRequest = (token?: string): Request =>
     ({
       header: (name: string) =>
-        name.toLowerCase() === 'x-csrf-token'
-          ? token
-          : undefined,
+        name.toLowerCase() === 'x-csrf-token' ? token : undefined,
     }) as unknown as Request;
 
   // Je simule une session avec son empreinte CSRF.
-  const createSession = (
-    token: string,
-  ): AuthSessionEntity =>
+  const createSession = (token: string): AuthSessionEntity =>
     ({
       csrfTokenHash: tokenCrypto.fingerprint(token),
     }) as AuthSessionEntity;
@@ -44,20 +37,14 @@ describe('CsrfService', () => {
     const token = 'mon-jeton-csrf-valide';
 
     expect(() =>
-      service.assertValid(
-        createRequest(token),
-        createSession(token),
-      ),
+      service.assertValid(createRequest(token), createSession(token)),
     ).not.toThrow();
   });
 
   // Test 2 : un jeton absent est refusé.
   it('refuse un jeton CSRF absent', () => {
     expect(() =>
-      service.assertValid(
-        createRequest(),
-        createSession('jeton-attendu'),
-      ),
+      service.assertValid(createRequest(), createSession('jeton-attendu')),
     ).toThrow(AuthSecurityException);
   });
 
@@ -88,10 +75,7 @@ describe('CsrfService', () => {
     } as AuthSessionEntity;
 
     expect(() =>
-      service.assertValid(
-        createRequest('mon-jeton'),
-        session,
-      ),
+      service.assertValid(createRequest('mon-jeton'), session),
     ).toThrow(AuthSecurityException);
   });
 

@@ -1,4 +1,3 @@
-
 import { ExecutionContext } from '@nestjs/common';
 
 import { OriginGuard } from './origin.guard';
@@ -19,8 +18,7 @@ describe('OriginGuard', () => {
   ): ExecutionContext => {
     const request = {
       method,
-      header: (name: string) =>
-        headers[name.toLowerCase()],
+      header: (name: string) => headers[name.toLowerCase()],
     };
 
     return {

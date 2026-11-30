@@ -1,9 +1,4 @@
-
-import {
-  CanActivate,
-  ExecutionContext,
-  Injectable,
-} from '@nestjs/common';
+import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
@@ -34,17 +29,12 @@ export class AccessAuthGuard implements CanActivate {
   ) {}
 
   // Je vérifie si l'utilisateur peut accéder à la route.
-  async canActivate(
-    context: ExecutionContext,
-  ): Promise<boolean> {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     // Je vérifie si la route est publique.
-    const isPublic = this.reflector.getAllAndOverride<boolean>(
-      PUBLIC_ROUTE,
-      [
-        context.getHandler(),
-        context.getClass(),
-      ],
-    );
+    const isPublic = this.reflector.getAllAndOverride<boolean>(PUBLIC_ROUTE, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
 
     // Je laisse passer les routes publiques.
     if (isPublic) {
@@ -52,14 +42,10 @@ export class AccessAuthGuard implements CanActivate {
     }
 
     // Je récupère la requête HTTP.
-    const request = context
-      .switchToHttp()
-      .getRequest<AuthRequest>();
+    const request = context.switchToHttp().getRequest<AuthRequest>();
 
     // Je récupère les cookies de connexion.
-    const cookies = request.cookies as
-      | Record<string, unknown>
-      | undefined;
+    const cookies = request.cookies as Record<string, unknown> | undefined;
 
     // Je récupère le jeton d'accès.
     const token = cookies?.[this.cookies.names.access];
@@ -88,11 +74,7 @@ export class AccessAuthGuard implements CanActivate {
     }
 
     // Je vérifie le CSRF pour les requêtes qui modifient des données.
-    if (
-      ['POST', 'PUT', 'PATCH', 'DELETE'].includes(
-        request.method,
-      )
-    ) {
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method)) {
       this.csrf.assertValid(request, session);
     }
 

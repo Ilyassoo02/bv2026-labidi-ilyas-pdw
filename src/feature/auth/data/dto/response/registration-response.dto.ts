@@ -1,4 +1,3 @@
-
 import { ApiProperty } from '@nestjs/swagger';
 
 import { AccountStatus } from '@feature/account/account-status.enum';

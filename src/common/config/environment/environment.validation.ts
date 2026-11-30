@@ -1,4 +1,3 @@
-
 import { z } from 'zod';
 import { AppMode, LogLevel } from '../data/enum';
 
@@ -25,12 +24,7 @@ const appModeSchema = z
 const environmentSchema = z
   .object({
     // Configuration générale.
-    APP_PORT: z.coerce
-      .number()
-      .int()
-      .min(1)
-      .max(65535)
-      .default(3000),
+    APP_PORT: z.coerce.number().int().min(1).max(65535).default(3000),
 
     NODE_ENV: appModeSchema,
 
@@ -42,12 +36,7 @@ const environmentSchema = z
     // Configuration PostgreSQL.
     DB_HOST: z.string().min(1).default('localhost'),
 
-    DB_PORT: z.coerce
-      .number()
-      .int()
-      .min(1)
-      .max(65535)
-      .default(5432),
+    DB_PORT: z.coerce.number().int().min(1).max(65535).default(5432),
 
     DB_USER: z.string().min(1),
 
@@ -61,11 +50,7 @@ const environmentSchema = z
       .transform((value) => value === 'true'),
 
     // Politique de sécurité des mots de passe.
-    AUTH_PASSWORD_MIN_LENGTH: z.coerce
-      .number()
-      .int()
-      .min(1)
-      .default(15),
+    AUTH_PASSWORD_MIN_LENGTH: z.coerce.number().int().min(1).default(15),
 
     AUTH_PASSWORD_MAX_LENGTH: z.coerce
       .number()
@@ -81,17 +66,9 @@ const environmentSchema = z
       .min(19456)
       .default(19456),
 
-    AUTH_PASSWORD_ARGON2_TIME_COST: z.coerce
-      .number()
-      .int()
-      .min(2)
-      .default(2),
+    AUTH_PASSWORD_ARGON2_TIME_COST: z.coerce.number().int().min(2).default(2),
 
-    AUTH_PASSWORD_ARGON2_PARALLELISM: z.coerce
-      .number()
-      .int()
-      .min(1)
-      .default(1),
+    AUTH_PASSWORD_ARGON2_PARALLELISM: z.coerce.number().int().min(1).default(1),
 
     // Protection contre les tentatives de connexion répétées.
     AUTH_PASSWORD_MAX_ATTEMPTS: z.coerce
@@ -101,11 +78,7 @@ const environmentSchema = z
       .max(100)
       .default(5),
 
-    AUTH_PASSWORD_LOCKOUT_SECONDS: z.coerce
-      .number()
-      .int()
-      .min(1)
-      .default(900),
+    AUTH_PASSWORD_LOCKOUT_SECONDS: z.coerce.number().int().min(1).default(900),
 
     // Durée de vie des jetons JWT.
     AUTH_ACCESS_TOKEN_TTL_SECONDS: z.coerce
@@ -163,28 +136,22 @@ const environmentSchema = z
     }
 
     // Je vérifie les limites des mots de passe.
-    if (
-      env.AUTH_PASSWORD_MIN_LENGTH >
-      env.AUTH_PASSWORD_MAX_LENGTH
-    ) {
+    if (env.AUTH_PASSWORD_MIN_LENGTH > env.AUTH_PASSWORD_MAX_LENGTH) {
       ctx.addIssue({
         code: 'custom',
         path: ['AUTH_PASSWORD_MIN_LENGTH'],
-        message:
-          'La longueur minimale dépasse la longueur maximale',
+        message: 'La longueur minimale dépasse la longueur maximale',
       });
     }
 
     // Je vérifie la cohérence des durées de session.
     if (
-      env.AUTH_REFRESH_TOKEN_TTL_SECONDS >
-      env.AUTH_SESSION_ABSOLUTE_TTL_SECONDS
+      env.AUTH_REFRESH_TOKEN_TTL_SECONDS > env.AUTH_SESSION_ABSOLUTE_TTL_SECONDS
     ) {
       ctx.addIssue({
         code: 'custom',
         path: ['AUTH_REFRESH_TOKEN_TTL_SECONDS'],
-        message:
-          'Le refresh token dépasse la durée maximale de la session',
+        message: 'Le refresh token dépasse la durée maximale de la session',
       });
     }
 
@@ -194,37 +161,31 @@ const environmentSchema = z
         ctx.addIssue({
           code: 'custom',
           path: ['CORS_ORIGINS'],
-          message:
-            'Les origines autorisées sont obligatoires en production',
+          message: 'Les origines autorisées sont obligatoires en production',
         });
       }
 
       // Je refuse une autorisation générale de toutes les origines.
-      const origins = env.CORS_ORIGINS
-        .split(',')
-        .map((origin) => origin.trim());
+      const origins = env.CORS_ORIGINS.split(',').map((origin) =>
+        origin.trim(),
+      );
 
       if (origins.includes('*')) {
         ctx.addIssue({
           code: 'custom',
           path: ['CORS_ORIGINS'],
-          message:
-            'Une origine générique est interdite en production',
+          message: 'Une origine générique est interdite en production',
         });
       }
 
       // Je vérifie que le pepper contient au moins 32 octets.
-      const pepper = Buffer.from(
-        env.AUTH_REFRESH_TOKEN_PEPPER,
-        'base64',
-      );
+      const pepper = Buffer.from(env.AUTH_REFRESH_TOKEN_PEPPER, 'base64');
 
       if (pepper.length < 32) {
         ctx.addIssue({
           code: 'custom',
           path: ['AUTH_REFRESH_TOKEN_PEPPER'],
-          message:
-            'Le pepper doit contenir au moins 32 octets',
+          message: 'Le pepper doit contenir au moins 32 octets',
         });
       }
 
@@ -233,8 +194,7 @@ const environmentSchema = z
         ctx.addIssue({
           code: 'custom',
           path: ['AUTH_TEST_REFRESH_FAILURE_POINT'],
-          message:
-            "L'injection de pannes est interdite en production",
+          message: "L'injection de pannes est interdite en production",
         });
       }
 
@@ -247,17 +207,14 @@ const environmentSchema = z
         ctx.addIssue({
           code: 'custom',
           path: ['AUTH_JWT_PRIVATE_KEY_BASE64'],
-          message:
-            'Les clés JWT sont obligatoires en production',
+          message: 'Les clés JWT sont obligatoires en production',
         });
       }
     }
   });
 
 // Je récupère automatiquement les types validés par Zod.
-export type ValidatedEnvironment = z.infer<
-  typeof environmentSchema
->;
+export type ValidatedEnvironment = z.infer<typeof environmentSchema>;
 
 // Je valide toutes les variables au démarrage.
 export const validateEnvironment = (
@@ -268,15 +225,10 @@ export const validateEnvironment = (
   // Si une variable est incorrecte, je refuse le démarrage.
   if (!result.success) {
     const message = result.error.issues
-      .map(
-        (issue) =>
-          `${issue.path.join('.')}: ${issue.message}`,
-      )
+      .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
       .join('; ');
 
-    throw new Error(
-      `Invalid environment configuration: ${message}`,
-    );
+    throw new Error(`Invalid environment configuration: ${message}`);
   }
 
   // Je retourne la configuration validée.

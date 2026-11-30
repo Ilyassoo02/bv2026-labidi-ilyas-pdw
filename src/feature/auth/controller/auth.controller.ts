@@ -1,4 +1,3 @@
-
 import {
   Body,
   Controller,
@@ -12,17 +11,14 @@ import {
 
 import type { Request, Response } from 'express';
 
-import {
-  ApiCookieAuth,
-  ApiHeader,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiCookieAuth, ApiHeader, ApiTags } from '@nestjs/swagger';
 
 import { Throttle } from '@nestjs/throttler';
 
 import { AuthService } from '../service/auth.service';
 import { AuthCookieService } from '../service/auth-cookie.service';
 import { RefreshTokenService } from '../service/refresh-token.service';
+import type { RotatedRefresh } from '../service/refresh-token.service';
 import { TokenCryptoService } from '../service/token-crypto.service';
 
 import { RegisterRequestDto } from '../data/dto/request/register-request.dto';
@@ -58,9 +54,7 @@ export class AuthController {
       ttl: 60000,
     },
   })
-  register(
-    @Body() dto: RegisterRequestDto,
-  ): Promise<RegistrationResponseDto> {
+  register(@Body() dto: RegisterRequestDto): Promise<RegistrationResponseDto> {
     return this.authService.register(dto);
   }
 
@@ -83,10 +77,7 @@ export class AuthController {
     const session = await this.authService.login(dto);
 
     // J'enregistre les jetons dans les cookies.
-    this.cookies.setAccessCookie(
-      response,
-      session.accessToken,
-    );
+    this.cookies.setAccessCookie(response, session.accessToken);
 
     this.cookies.setRefreshCookie(
       response,
@@ -128,7 +119,8 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<AuthSessionResponseDto> {
-    let rotated;
+    // Je précise le type du résultat du renouvellement.
+    let rotated: RotatedRefresh;
 
     try {
       // Je vérifie l'ancien refresh token et je le renouvelle.
@@ -148,10 +140,7 @@ export class AuthController {
     );
 
     // Je mets à jour les cookies.
-    this.cookies.setAccessCookie(
-      response,
-      accessToken,
-    );
+    this.cookies.setAccessCookie(response, accessToken);
 
     this.cookies.setRefreshCookie(
       response,

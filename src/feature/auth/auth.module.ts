@@ -1,4 +1,3 @@
-
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -41,9 +40,7 @@ import { AccessAuthGuard } from './guard/access-auth.guard';
   ],
 
   // Je déclare le contrôleur qui contient les routes d'authentification.
-  controllers: [
-    AuthController,
-  ],
+  controllers: [AuthController],
 
   // Je déclare les services et les protections de mon application.
   providers: [

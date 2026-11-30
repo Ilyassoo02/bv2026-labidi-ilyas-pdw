@@ -1,4 +1,3 @@
-
 import {
   Controller,
   Get,
@@ -8,11 +7,7 @@ import {
   Post,
 } from '@nestjs/common';
 
-import {
-  ApiCookieAuth,
-  ApiNotFoundResponse,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiCookieAuth, ApiNotFoundResponse, ApiTags } from '@nestjs/swagger';
 
 import { ApiCode } from '@common/api/api-codes';
 import { ApiEnvelopeResponse } from '@common/api/api-envelope.decorator';
@@ -30,9 +25,7 @@ import { AccountService } from './account.service';
 @ApiTags('Account')
 @Controller('account')
 export class AccountController {
-  constructor(
-    private readonly accountService: AccountService,
-  ) {}
+  constructor(private readonly accountService: AccountService) {}
 
   // POST /account : je crée un compte.
   // Cette route sera protégée par les Guards globaux.
@@ -57,19 +50,12 @@ export class AccountController {
   })
   @ApiSuccessCode(ApiCode.AccountFound)
   @Get('me')
-  async me(
-    @CurrentAuth() auth: AuthContext,
-  ): Promise<AccountResponseDto> {
+  async me(@CurrentAuth() auth: AuthContext): Promise<AccountResponseDto> {
     // Je récupère mon compte grâce à mon identifiant de connexion.
-    const account = await this.accountService.findById(
-      auth.accountId,
-    );
+    const account = await this.accountService.findById(auth.accountId);
 
     if (!account) {
-      throw new ApiException(
-        HttpStatus.NOT_FOUND,
-        ApiCode.AccountNotFound,
-      );
+      throw new ApiException(HttpStatus.NOT_FOUND, ApiCode.AccountNotFound);
     }
 
     return account;
@@ -93,10 +79,7 @@ export class AccountController {
 
     // Si le compte n'existe pas, je renvoie une erreur 404.
     if (!account) {
-      throw new ApiException(
-        HttpStatus.NOT_FOUND,
-        ApiCode.AccountNotFound,
-      );
+      throw new ApiException(HttpStatus.NOT_FOUND, ApiCode.AccountNotFound);
     }
 
     return account;
