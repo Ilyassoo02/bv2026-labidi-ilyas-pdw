@@ -3,6 +3,12 @@
 {
   "compileOnSave": false,
   "compilerOptions": {
+    "paths": {
+      "@root/*": ["./src/app/root/*"],
+      "@core/*": ["./src/app/core/*"],
+      "@auth/*": ["./src/app/core/feature/auth/*"],
+      "@feature/*": ["./src/app/feature/*"]
+    },
     "strict": true,
     "noImplicitOverride": true,
     "noPropertyAccessFromIndexSignature": true,
